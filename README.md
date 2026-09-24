@@ -1,256 +1,336 @@
-# Earnings Reaction Lab
+# Cross-exchange price discovery in Bitcoin
 
-**Why do identical earnings beats produce opposite price reactions?** When Meta beats EPS
-estimates by ~5% the stock can fall 7%, while Shopify beats by a similar margin the same
-season and rises 5%. The size of the surprise clearly is not the whole story. This project
-measures *which conditions* change how the market reacts to an earnings surprise, using
-~10 years of S&P 500 earnings events, and treats the question as two distinct problems:
+One asset, three order books. Binance, Coinbase and Kraken quote the same
+bitcoin around the clock, and arbitrage keeps their prices within a few basis
+points of each other. When new information arrives, one venue's price usually
+moves first and the others catch up. This project tries to measure which one,
+using eleven days of top-of-book quotes I collected live, a cointegrated VECM,
+and the two standard price-discovery measures: Hasbrouck (1995) information
+shares and Gonzalo-Granger (1995) component shares.
 
-- **Inference** — *what causes* the difference in reactions (the honest-standard-errors track).
-- **Prediction** — *can we forecast* the reaction out of sample (the honest-OOS track).
+I expected Binance, by far the largest venue, to lead. On no measure does it.
 
-The repository is built so that each method appears only where its assumptions earn their
-keep, and the inference/prediction distinction is kept explicit throughout. The methodology
-is the deliverable as much as any single number.
+## Result in brief
 
-> **Status:** analytical pipeline implemented and unit-tested (51 tests, simulation
-> ground-truths for every estimator) and run end-to-end on live data. The **Results**
-> section below reports a pilot run on a curated 84-name S&P 500 subset over ~5 years
-> (~1,845 earnings events, current-membership snapshot — see caveats).
+- Component shares put **Coinbase first**: block mean 0.66 (90% CI 0.62 to
+  0.70), with Binance and Kraken at about 0.17 each. Coinbase is also first in
+  both two-venue systems it appears in. The ranking holds under three
+  treatments of the USDT conversion, lag lengths of 10, 30 and 60 seconds, all
+  four subsample segments, every trading session and both volatility regimes,
+  and the break scan finds nothing at 5%.
+- **Information shares cannot rank the venues at one-second resolution.** The
+  Hasbrouck bounds cover about 0.68 of the unit interval for every venue in
+  every specification. The pairwise information leadership share (Putniņš
+  2013), built to separate leadership from noise, inherits that: not
+  identified for any pair.
+- **H1** (Binance leads) is not supported. **H2** is suggestive at most: the
+  leader's component share is about 0.07 higher in high-volatility windows
+  (p = 0.04 within periods), but that is one of six tests and it does not
+  survive a multiple-testing correction. **H3** is null.
 
-## Results (pilot run)
+So the defensible claim is a narrow one. Coinbase is consistently the venue
+the others error-correct toward, but one-second data cannot confirm that its
+innovations reach the efficient price first.
 
-Pilot scope: 84 diversified S&P 500 names, ~5 years, **1,845 earnings events**. Reactions
-are market-adjusted cumulative abnormal returns over the announcement window (days 0–1).
-This is a current-membership snapshot, so survivorship bias applies (see *Data*); treat it
-as a strong pilot, not the final study.
+![Price-discovery shares by venue](figures/final/02_share_bars.png)
 
-### The puzzle, visualized
+## Hypotheses
 
-Surprise size alone does not determine the reaction — the cloud is wide and roughly
-centered, exactly the dispersion the project sets out to explain.
+- **H1.** The highest-volume venue (Binance) contributes the largest share of
+  price discovery.
+- **H2.** Discovery concentrates in the dominant venue when volatility is high.
+- **H3.** Leadership rotates with the active trading session. Sessions are
+  defined in UTC: Asia 00:00 to 08:00, Europe 08:00 to 14:00, US 14:00 to
+  22:00, and 22:00 to 24:00 as an "off" bucket.
 
-![Reaction vs surprise](reports/02_surprise_vs_reaction.png)
+## Data
 
-### Reaction scales with surprise, but mainly at the tails
+Collected 12 Sept 13:38 UTC to 23 Sept 15:57 UTC, 2026: 958,709 points on a
+one-second grid.
 
-Sorting events into surprise (SUE) quintiles, the largest-beat quintile is significantly
-positive (~+0.95%, CI clear of zero) and the largest-miss quintile is negative; the middle
-is noisy. The relationship is real but concentrated in the extremes.
-
-![Reaction by surprise quintile](reports/01_car_by_sue_quintile.png)
-
-### Post-earnings drift is strongly asymmetric
-
-Beats settle around +0.5% and hold it; misses fall to roughly −2.5% and only partially
-recover, sitting near −1.5% three weeks later. **Misses are punished several times harder
-than beats are rewarded, and the drift persists** — a clean post-earnings-announcement-drift
-result.
-
-![Drift around earnings](reports/04_drift_beats_vs_misses.png)
-
-### Which conditions move the reaction (the core finding)
-
-A causal forest (CausalForestDML, cluster-aware cross-fitting) estimates how the reaction's
-*sensitivity to surprise* varies with prior conditions. All three moderators below remain
-significant under **cluster-robust (by firm) standard errors**, with `mcap_decile` closest
-to the margin:
-
-- **Pre-earnings run-up (20-day) — negative.** Stocks that already rallied into the print
-  react *less* favorably to the same beat: the move was priced in. This is the statistical
-  articulation of *why a company can beat and still fall* (the "Meta" case).
-- **12-month momentum — positive (largest).** Longer-horizon winners react more strongly.
-- **Market-cap decile — positive.** Larger caps reprice more per unit of surprise.
-
-Short-term run-up dampens the reaction while long-term momentum amplifies it — two horizons
-pulling in opposite directions.
-
-![Causal-forest moderators](reports/07_forest_moderators.png)
-
-### You can explain the reaction, but not predict its magnitude
-
-A gradient-boosted model under purged, embargoed walk-forward CV shows essentially no
-out-of-sample skill at predicting reaction *magnitude*: predictions collapse toward zero
-while actuals span ±15%, and SHAP attributes nearly all signal to the surprise itself.
-
-![Out-of-sample predicted vs actual](reports/05_oos_predicted_vs_actual.png)
-
-The gradient-boosted model is benchmarked against **OLS and Ridge baselines on the identical
-out-of-sample fold and metric** (`prediction_comparison.csv`). On rank IC the boosted model
-(0.023) is the only one with positive ranking skill, ahead of OLS (−0.016) and Ridge
-(−0.007) — so ML does extract slightly more signal than a linear model, which is the bar to
-clear before using it. But the margin is economically negligible and out-of-sample R² is
-negative for all three, so none is a usable predictor of reaction size.
-
-![ML vs linear baselines](reports/08_model_comparison.png)
-
-This is the central methodological point: the cross-sectional reaction is at best marginally
-rank-predictable and not magnitude-predictable, so it is **explainable in its structure
-(inference) but not point-predictable (prediction)**, consistent with market efficiency.
-
-### Caveats
-
-Curated 84-name universe over ~5 years on a current-membership snapshot (survivorship bias
-present), annual-only fundamentals on the data tier used (so the valuation moderator is
-under-powered), and no transcript-text features yet. Effect magnitudes are modest and
-should be read as directional pilot evidence; the full point-in-time, deeper-history run is
-the natural next step.
-
-## The approach in one picture
-
-| Question | Method | Notebook | Why this tool |
+| Feed | Trigger | Ticks | Seconds with an update |
 |---|---|---|---|
-| Is the data right; what's the average reaction? | Event study + cluster-robust OLS | 01 | Establishes the stylized fact and catches upstream bugs before trusting any estimator. |
-| Effect of surprise size with many controls? | Post-double-selection lasso (BCH) | 02 | Valid inference on the coefficient of interest under high-dimensional controls; plug-in penalty, two-way clustered SEs. |
-| Which conditions *moderate* the reaction (pre-specified)? | Interacted double lasso + Benjamini-Hochberg | 02 | Interpretable, communicable moderators with multiplicity control. |
-| Which moderators, *without* pre-specifying? | Causal forest (CausalForestDML) + calibration | 03 | Nonparametric heterogeneity discovery, validated by a sort/calibration test so we don't report noise. |
-| Can we predict the reaction OOS? | LightGBM + SHAP, purged/embargoed CV | 04 | Trees regularize internally; honest out-of-time evaluation; rank IC is the finance-native metric. |
-| Does deep learning or text help? | FT-Transformer benchmark + FinBERT embeddings | 05 | Fair tabular benchmark on the same CV; transcripts capture guidance/tone that tabular features cannot. |
+| Binance BTC/USDT, bookTicker | best bid/offer change | 100.2M | 878,688 |
+| Coinbase BTC-USD, ticker | trade | 5.15M | 853,390 |
+| Kraken BTC/USD, ticker | best bid/offer change | 8.43M | 724,001 |
+| Kraken USDT/USD (conversion) | best bid/offer change | 0.71M | 292,897 |
 
-## Why these methods, in plain terms
+The collector was down for about 21 hours in two overnight stretches (17 Sept,
+roughly 01:30 to 11:00 UTC; 20 Sept, roughly 01:15 to 12:45 UTC), most likely a
+restart that sat at the login screen. The effective sample is about 245 hours.
+Seconds where any venue's quote is more than five seconds old (81,002 of them,
+mostly the outages) are masked in the figures, and rolling windows that
+contain too many of them are dropped. The full-sample and block estimates
+agree with the rolling ones, so the gaps do not drive the result.
 
-- **Double selection, not naive control selection.** With many correlated controls,
-  putting all of them in OLS overfits, and selecting a subset then running inference on the
-  result invalidates the standard errors (the post-selection inference problem). The
-  double-selection LASSO of Belloni, Chernozhukov & Hansen (2014) selects controls from
-  *both* the outcome and the treatment equations, which restores valid inference on the
-  surprise coefficient. The penalty is the theory-driven **plug-in** value rather than a
-  cross-validated lambda, which would over-select.
-- **Two-way clustered standard errors (firm x quarter).** Earnings events are not
-  independent: a firm's quarters are correlated, and all firms reporting the same week
-  share macro shocks. SEs are clustered in both dimensions (Cameron-Gelbach-Miller),
-  with the covariance projected to the nearest valid (PSD) matrix.
-- **Causal forest *is* double ML.** It residualizes outcome and treatment with ML nuisance
-  models before splitting, so cross-fitting must respect clustering — we use GroupKFold by
-  ticker. We never trust the forest until it passes a **calibration sort test**: bucket events
-  by predicted effect, re-estimate the realized effect per bucket, and check the two agree.
-  With ~20k events a forest will manufacture noise heterogeneity otherwise.
-- **Purged, embargoed walk-forward CV.** The drift label spans about a month, so naive
-  k-fold puts training events whose label window overlaps the test period into the training
-  set, which is lookahead leakage that inflates measured skill. Training events within a
-  purge window before each test block are dropped, and an embargo period after the block is
-  also excluded.
-- **Standardized surprise (SUE), not raw %.** Raw surprise-percent explodes for near-zero
-  EPS denominators; SUE scales by each firm's own past surprise volatility (using only
-  prior quarters), which is both better-behaved and the literature standard.
+![Cross-venue spreads](figures/final/01_spreads.png)
 
-## What is exploratory, causal, and predictive — and under what assumptions
+**Latency.** Receipt time minus exchange timestamp has a median of 21.7 ms for
+Coinbase and -8.7 ms for Kraken. The negative value is my local clock running
+a few milliseconds ahead of theirs; that offset cancels in the difference, so
+the two feeds reach my machine about 30 ms apart, three orders of magnitude
+below the one-second grid. Binance spot sends no exchange timestamp, so its
+latency is unmeasured.
 
-Three distinct questions, three standards of evidence:
+**The USDT conversion.** Binance quotes BTC in USDT, the other two in USD. The
+USDT/USD rate moved 14.9 bp over the window (std 2.7 bp) and fails a unit-root
+test (ADF p = 0.46), so it has to be converted, not ignored. Converting with
+the raw quote injects its bid-ask bounce into the Binance leg, so the headline
+uses a 15-minute trailing median of the rate: it keeps the slow drift, drops
+the bounce, and uses no future information.
 
-- **Descriptive (in-sample).** The reaction distribution, the surprise-quintile sort, and
-  the beats-vs-misses drift path summarise the sample. They describe associations; they are
-  not out-of-sample forecasts and carry no causal claim.
-- **Causal / heterogeneity (in-sample, under assumptions).** The double-selection LASSO and
-  the causal forest estimate how the announcement reaction responds to the earnings
-  surprise, and how that response varies with firm and market conditions. These are
-  full-sample estimates, not forecasts.
-- **Predictive (out-of-sample).** Only the gradient-boosted model and the linear baselines
-  are evaluated out of sample, under purged/embargoed walk-forward CV. This is the only part
-  that speaks to forecastability.
+## Identifying assumptions
 
-### Identifying assumptions (the causal part)
+Each share is only meaningful under assumptions, so here they are, with the
+check each one gets:
 
-The earnings surprise is not randomly assigned, so a causal reading rests on assumptions,
-not on an experiment:
+1. **One efficient price, shared one-for-one.** The three log prices must be
+   I(1) with two cointegrating relations of the form p_i minus p_j. ADF p is
+   about 0.90 in levels and 0.000 in differences, Johansen selects rank 2 at
+   every lag length tested, and the estimated slopes are -0.9995 and -1.0003
+   against an expected -1.
+2. **Constant parameters within the estimation window.** Checked with a
+   segment table and a sup-Wald break scan on the rolling shares (see
+   Stability).
+3. **Enough lags to capture the short-run dynamics.** AIC picks the cap of 10;
+   30 and 60 lags leave the ranking unchanged.
+4. **Carried-forward quotes reflect real prices.** True for quote-triggered
+   feeds when the quote has not changed, false during outages. Stale seconds
+   are tracked and high-staleness windows dropped.
+5. **Receipt time is a fair clock for every venue.** About 30 ms of latency
+   difference where it can be measured; unmeasured for Binance.
+6. **Volatility regimes are predetermined.** Each window is labeled from the
+   previous window's realized volatility against an expanding median, so no
+   future information enters the label.
 
-- **Conditional unconfoundedness (selection on observables).** Given the controls, the
-  surprise is treated as as-good-as-randomly assigned with respect to the reaction. This is
-  the load-bearing assumption and it is strong: plausible confounders (management guidance
-  and tone, options positioning, analyst dispersion) are only partially captured. Where it
-  is doubtful, the estimates should be read as conditional associations rather than clean
-  causal effects.
-- **Overlap and SUTVA.** Standard common-support and no-interference conditions.
-- **Approximate sparsity (double LASSO).** Belloni, Chernozhukov & Hansen (2014) require
-  that a small number of controls capture most of the confounding; the plug-in penalty plus
-  double selection then deliver valid inference on the surprise coefficient.
+## Results
 
-### Statistical assumptions and the dependence problem
+### Headline specification
 
-The inference theory for these estimators was developed for i.i.d. data, but earnings
-events form a firm x time panel with serial dependence (a firm's own quarters) and
-cross-sectional dependence (firms reporting the same week share macro shocks):
+Smoothed USDT conversion, k = 10 lags.
 
-- **Causal forests assume i.i.d. sampling** (Wager & Athey 2018; Athey, Tibshirani & Wager
-  2019). Valid use on a panel requires assuming weak temporal dependence — stationary,
-  mixing conditions — so the forest's averaging stays consistent. Cross-fitting is done by
-  ticker (GroupKFold) to respect within-firm grouping, and the heterogeneity summaries the
-  project actually reports — the best-linear-projection of the CATEs on moderators and the
-  calibration sort test — use **cluster-robust (by firm) standard errors**, so within-firm
-  dependence widens the confidence intervals rather than being ignored. The forest's own
-  point-wise intervals from the underlying estimator still rest on the i.i.d./mixing theory.
-- **Double/debiased ML** (Chernozhukov et al. 2018) gives valid inference under cross-fitting
-  and the sparsity/rate conditions above; serial and cross-sectional dependence are handled
-  with two-way (firm x quarter) clustered standard errors.
+| Venue | Component share | Block mean [90% CI] | IS lower | IS midpoint | IS upper |
+|---|---|---|---|---|---|
+| Binance | 0.155 | 0.170 [0.104, 0.235] | 0.008 | 0.371 | 0.735 |
+| Coinbase | 0.685 | 0.659 [0.620, 0.697] | 0.217 | 0.594 | 0.971 |
+| Kraken | 0.160 | 0.172 [0.106, 0.238] | 0.010 | 0.296 | 0.582 |
 
-The honest position: the descriptive and predictive results stand on their own, and the
-causal/heterogeneity results are valid under the assumptions above — most importantly
-conditional unconfoundedness and weak dependence — which this project states explicitly
-rather than treating as automatically satisfied.
+Block confidence intervals come from eight contiguous, non-overlapping blocks.
+
+### Robustness
+
+| Specification | Component share: Coinbase / Binance / Kraken | Mean IS bound width |
+|---|---|---|
+| Raw USDT conversion | 0.68 / 0.17 / 0.15 | 0.69 |
+| Smoothed conversion (headline) | 0.68 / 0.16 / 0.16 | 0.68 |
+| No conversion (a bound, see below) | 0.64 / 0.25 / 0.11 | 0.70 |
+| k = 30 lags | 0.68 / 0.14 / 0.18 | 0.69 |
+| k = 60 lags | 0.66 / 0.13 / 0.22 | 0.69 |
+
+Coinbase is first in every row. Second place is not settled: Binance and
+Kraken swap depending on the lag length and the subsample. More lags leave the
+IS bounds exactly as wide, which points at contemporaneous correlation inside
+the one-second grid rather than missing dynamics.
+
+Two-venue systems agree on the leader. Coinbase takes 0.76 of the component
+share against Binance and 0.78 against Kraken; Binance takes 0.65 against
+Kraken.
+
+The no-conversion run is a bound, not an alternative specification. Dropping
+the conversion cuts the Johansen rank-1 trace statistic from 8,526 to 1,076
+and pulls Binance's full-sample share (0.25) away from its block mean (0.17),
+which is what omitting a drifting rate should do.
+
+### Stability
+
+Coinbase leads in all four contiguous segments on both measures (component
+share 0.64, 0.67, 0.72, 0.65). A sup-Wald scan for a single break at an unknown
+date, run on the rolling component shares and IS midpoints of all three
+venues, finds nothing at 5% (Andrews critical value 8.85). The one flag is at
+10%: a step of +0.12 in Coinbase's component share around 15 Sept
+(statistic 8.15). Across six series, one flag at that level is unremarkable,
+and the step moves Coinbase's lead up, not the ranking.
+
+An earlier run with the raw conversion flagged a break in Binance's share. It
+disappeared once the conversion noise, and the rolling windows it had knocked
+out, were fixed, so I treat it as an artefact.
+
+![Rolling shares](figures/final/03_rolling_shares.png)
+
+### Leadership or just less noise?
+
+The component share has a known weakness: it favours whichever venue carries
+less transitory noise, whether or not that venue leads (Yan and Zivot 2010;
+Putniņš 2013). A synthetic test in `src/shares.py` shows how bad it can get:
+with a noisy leader and a quiet follower, the component share gives the
+follower 0.69. Two checks on the real data:
+
+- **Pairwise information leadership shares** range from roughly 0.004 to 0.99
+  for every pair. Not identified.
+- **One-second return dynamics** point the other way from a pure noise story.
+  Coinbase's series moves most often (zero-return share 0.61, against 0.82 and
+  0.83; all three include the same outage seconds) and is the least sluggish
+  (first-order autocorrelation 0.080, against 0.110 for Binance and 0.121 for
+  Kraken). In the synthetic model the leader sits near zero and the followers
+  at 0.09 to 0.12.
+
+That second check is weak support, not proof. All three autocorrelations are
+positive, meaning slow partial adjustment dominates at this grid, and
+transitory noise itself cannot be measured.
+
+### Volatility and sessions (H2, H3)
+
+High minus low volatility, mean over rolling windows (HAC standard errors,
+t-distribution p-values). "Within periods" adds fixed effects for the four
+contiguous segments, because the regime labels are not balanced over time
+(share of windows labeled high: 0.76, 0.72, 0.40, 0.81 by segment), so a plain
+difference can pick up level shifts in the share.
+
+| Measure | Venue | Difference | p | Within periods | p |
+|---|---|---|---|---|---|
+| Component share | Binance | -0.037 | 0.36 | -0.035 | 0.41 |
+| Component share | Coinbase | +0.091 | 0.010 | +0.068 | 0.039 |
+| Component share | Kraken | -0.055 | 0.08 | -0.033 | 0.30 |
+| IS midpoint | Binance | +0.017 | 0.25 | +0.017 | 0.28 |
+| IS midpoint | Coinbase | +0.018 | 0.22 | +0.012 | 0.39 |
+| IS midpoint | Kraken | -0.025 | 0.15 | -0.013 | 0.43 |
+
+The one result below 5% is the leader's component share, and it shrinks by a
+quarter once periods are held fixed. It is one of six tests: the Bonferroni
+threshold is 0.0083, and even counting only the three component-share tests
+(0.0167) it does not pass. In simulation this test rejects about 8% of the
+time at a nominal 5% with around 60 windows, and IS midpoints show nothing. I
+read it as a lead worth checking on a longer sample, not a finding.
+
+Sessions: joint Wald p-values of 0.11, 0.30 and 0.57 for the component shares
+of Binance, Coinbase and Kraken, and 0.58, 0.78 and 0.93 for the IS midpoints.
+No session effect.
+
+With about ten effective days the tests have limited power, and estimation
+error in window-level shares pushes differences toward zero, so the nulls are
+weak evidence of no effect rather than strong evidence.
+
+## What is claimed, and what is not
+
+- "Coinbase ranks first" means statistical precedence in a reduced-form
+  system: the other prices error-correct toward it more than it corrects
+  toward them. Nothing here identifies why. Informed US order flow,
+  matching-engine speed and the design of each venue's feed are all
+  candidates, and this design cannot separate them.
+- H2 and H3 are conditional associations. Volatility regimes are labeled from
+  past windows only.
+- There is no predictive or tradability claim. Knowing which venue moves first
+  within a second is not a strategy, and nothing here models fees, execution
+  or latency.
+
+## Sanity checks built into the pipeline
+
+- A model-free lead-lag table runs first. Here, cross-correlations peak at lag
+  0 for every pair (contemporaneous correlation 0.64 to 0.76): at one second,
+  even the naive baseline sees no lead-lag, which fits the wide IS bounds.
+- Information shares are always reported as bounds over all venue orderings.
+- Stability and regime tests run on both measures, headline measure first, so
+  the claims rest on the series they are about.
+- Full-sample shares get block-subsample CIs; regime and session comparisons
+  get HAC tests with t-distribution p-values, and the tests refuse to run on
+  fewer than 30 windows, where HAC standard errors are unreliable.
+- Latency, staleness and noise tables ship with the shares, because a slow or
+  frozen feed can impersonate a leader.
+- Structural stability decides what the headline is. The full-sample share is
+  the headline only if the break scan finds nothing at 5%. If it does, the
+  pipeline checks whether the leading venue actually changes across segments
+  before calling it a regime change.
+- The whole pipeline first runs on a synthetic process with a known leader,
+  and with a known leader switch, before touching real data.
+- Every figure carries a footer with the sample window, number of
+  observations, lag order, conversion treatment and run tag.
 
 ## Repository layout
 
 ```
-src/erl/
-  config.py            typed settings (ERL_ env prefix), data dirs, benchmarks
-  fmp.py               rate-limit-aware, cached, resumable FMP client
-  universe.py          point-in-time S&P 500 membership (survivorship handled)
-  harvest/             surprises, prices, fundamentals, transcripts
-  events/              returns/CARs, feature engineering, panel + leakage guards
-  inference/           event study, double lasso, causal forest
-  predict/             purged CV, LightGBM+SHAP, FT-Transformer
-  text/                transcript embedding + leakage-safe PCA features
-  pipeline.py          end-to-end orchestrator (harvest -> panel -> inference -> predict)
-notebooks/             01..06, jupytext percent-format (open in Jupyter or VS Code)
-tests/                 47 tests; estimators verified against simulated ground truth
+collectors/          live async websocket collectors (one clock, one process)
+  common.py          buffering, reconnect with health-gated backoff, watchdog
+  binance_collector.py   bookTicker (BTC/USDT)
+  coinbase_collector.py  Exchange ticker (BTC-USD, trade-triggered)
+  kraken_collector.py    v2 ticker, BBO-triggered (BTC/USD + USDT/USD)
+  run_all.py         all four streams on one event loop
+deploy/              launchd service (macOS) + Task Scheduler wrapper (Windows)
+src/
+  synchronize.py     1s grid, LOCF, USDT conversion (raw or smoothed), staleness
+  diagnostics.py     ADF, Johansen, lead-lag baseline, latency and noise tables
+  vecm.py            Johansen ML estimator from chunked cross-products; memory
+                     does not grow with sample size (statsmodels' VECM.fit
+                     builds a T x T matrix and cannot handle ~1M rows)
+  shares.py          component shares, IS bounds, pairwise leadership shares
+  regimes.py         rolling windows; look-ahead-safe volatility/session labels
+  inference.py       HAC tests (plain and within-period), block CIs, segment
+                     table, trend and break tests
+  figures.py         the five figures
+  run_analysis.py    orchestrator
+  synthetic.py       known-leader process (optionally with a leader switch)
+docs/                reading list, checklist, Windows deployment guide
+figures/final/       figures for the headline specification
+results/             CSV output of every run reported above, prefixed by tag
 ```
 
-## Data
+## Reproducing
 
-Primary source: **Financial Modeling Prep (FMP)**, with `yfinance` as a free price
-cross-check. The pipeline adapts the universe to your plan: it first attempts
-**point-in-time** S&P 500 membership via FMP's historical-constituents endpoint (the
-proper survivorship fix, including names that later left the index); if that endpoint
-is not in your plan, it falls back to the **current** constituents, and failing that to
-a curated diversified subset. The current-membership and subset paths carry
-**survivorship bias** (they only include today's members), which is logged at run time
-and should be stated in any write-up based on them. Point-in-time membership requires a
-plan that includes historical constituents (e.g. Premium).
-
-The project is designed around a **phased data budget**:
-
-1. **FMP Starter/Premium** covers earnings surprises, historical constituents, deep prices,
-   and analyst estimates — everything for notebooks 01-04.
-2. **One month of FMP Ultimate** to bulk-harvest ~10 years of earnings-call transcripts for
-   notebook 05; they cache locally as parquet, after which you can downgrade. The RTX 4090
-   then embeds from the local cache indefinitely.
-
-Russell 1000 is a deferred stretch goal: FMP does not provide Russell membership, so it
-needs a separate point-in-time source before inclusion.
-
-## Reproducing the results
-
-```
-python -m venv .venv && source .venv/bin/activate
+```bash
 pip install -r requirements.txt
-cp .env.example .env          # then add your ERL_FMP_API_KEY
-python -m erl.pipeline all --universe pilot     # 30-ticker pilot, fast
-python -m erl.pipeline all --universe sp500     # full point-in-time universe
+
+# Full pipeline on synthetic data, no collection needed:
+python src/run_analysis.py --synthetic
+python src/run_analysis.py --synthetic --break-demo --tag demo
+
+# Collect (an always-on machine; see deploy/ and docs/windows-deployment.md):
+python collectors/run_all.py
+
+# Headline specification and the robustness runs reported above:
+python src/run_analysis.py --usdt-smooth 900 --tag final
+python src/run_analysis.py --tag main
+python src/run_analysis.py --no-usdt-conversion --tag raw
+python src/run_analysis.py --usdt-smooth 900 --lags 30 --tag k30
+python src/run_analysis.py --usdt-smooth 900 --lags 60 --tag k60
 ```
 
-GPU track (run on a CUDA machine): `pip install -r requirements-gpu.txt`, then
-`notebooks/05_dl_and_text`.
+Every module has an offline selftest (`python src/<module>.py`,
+`python collectors/<module>.py --selftest`). The estimator matches statsmodels
+on small samples and reproduces its Johansen trace statistics to 1e-12.
 
-## Honest expectations
+## Method in one paragraph
 
-This is a study of a noisy phenomenon. The realistic out-of-sample R-squared on individual
-reactions is low single digits, with a rank IC around 0.05-0.10 — and that is a finding,
-not a failure. Much of the Meta-vs-Shopify divergence is idiosyncratic (specific guidance
-wording, one weak segment) that tabular features cannot capture, which is exactly why the
-transcript-embedding track exists. The contribution is a rigorous map of *which observable
-conditions* systematically move the reaction, with inference that survives clustering and
-multiple-testing scrutiny.
+Venue log midquotes are I(1) but cointegrated with rank n-1: arbitrage ties
+them to one common stochastic trend, the efficient price. A VECM splits each
+venue's price changes into error-correction toward the others (alpha) and
+fresh innovations (Omega). Gonzalo-Granger reads leadership from alpha alone:
+the leader is the venue that does not adjust, found through the orthogonal
+complement of alpha. Hasbrouck weights that direction by Omega and splits the
+efficient-price innovation variance across venues; because correlated
+innovations make that split depend on the Cholesky ordering, it is computed
+under every ordering and reported as bounds. The information leadership share
+combines the two so that relative noise cancels, and is computed pairwise, as
+defined.
 
-## License
+## Known limitations
 
-MIT — see `LICENSE`.
+- **One-second resolution.** Everything happens inside the second, so IS and
+  the leadership share cannot rank the venues. Going finer needs synchronized
+  exchange timestamps (Binance spot provides none) or collection close to the
+  exchanges; with a single receiving clock and 90th-percentile latency around
+  170 ms, a sub-second grid would mostly measure network paths.
+- **Coinbase's trade-triggered feed** cuts both ways. Updating only on trades
+  makes a series late, which looks like following, but also filters out
+  quotes that flicker and revert, which looks like less noise, and the
+  component share rewards less noise. The return dynamics above show no sign
+  of the second effect, but at this grid it cannot be ruled out.
+- **Second place** (Binance or Kraken) depends on the lag length and the
+  subsample.
+- **Sample length.** About ten effective days, with 21 hours of outages. H2 and
+  H3 have limited power, and the one suggestive H2 result needs a longer
+  sample to confirm or dismiss.
+- **Lag length.** AIC picks its cap of 10, as it tends to on samples this
+  large; the 30- and 60-lag runs leave the ranking unchanged. At 60 lags the
+  per-window component shares in the rolling analysis become unstable (181
+  regressors per equation in a one-hour window), so rolling results are
+  reported at 10 lags.
+- **Binance latency** is unmeasured (no exchange timestamp on spot).
