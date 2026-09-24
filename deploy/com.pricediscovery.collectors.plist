@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+launchd service for the collector fleet (deploy/com.pricediscovery.collectors.plist)
+
+Install (two machine-specific values to set first — your python path and repo path):
+  1. Find your python:            which python3        (use the venv's python if you made one)
+  2. Replace the two REPLACE_ME paths below.
+  3. Copy this file to:           ~/Library/LaunchAgents/com.pricediscovery.collectors.plist
+  4. Load + start:                launchctl load ~/Library/LaunchAgents/com.pricediscovery.collectors.plist
+  5. Check it is running:         launchctl list | grep pricediscovery
+  6. Watch the logs:              tail -f /tmp/pricediscovery.out /tmp/pricediscovery.err
+  7. Stop/unload later:           launchctl unload ~/Library/LaunchAgents/com.pricediscovery.collectors.plist
+
+Notes:
+  * KeepAlive=true -> launchd restarts the process if it ever dies; combined
+    with the in-process reconnect loop this gives two layers of resilience.
+  * launchd sends SIGTERM on unload/shutdown — exactly the signal common.py
+    traps for a clean final flush.
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+ "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.pricediscovery.collectors</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>REPLACE_ME/path/to/python3</string>
+        <string>REPLACE_ME/path/to/repo/collectors/run_all.py</string>
+    </array>
+
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/pricediscovery.out</string>
+
+    <key>StandardErrorPath</key>
+    <string>/tmp/pricediscovery.err</string>
+</dict>
+</plist>

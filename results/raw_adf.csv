@@ -1,0 +1,4 @@
+series,adf_p_level,adf_p_diff,looks_I1,sampling_step_s
+log_binance,0.9009136069524859,0.0,True,19
+log_coinbase,0.9022745303225934,0.0,True,19
+log_kraken,0.9019360972861474,0.0,True,19

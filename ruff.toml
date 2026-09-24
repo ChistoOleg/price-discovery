@@ -1,0 +1,20 @@
+# Repository lint configuration (reproducible: `ruff check collectors src`).
+line-length = 100
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+  "E731",   # lambda assignment used deliberately for the output-path helper
+  "E501",   # long lines are docstring prose; wrapped where it aids reading
+]
+# Broad `except Exception` is DELIBERATE in two places and documented there:
+#  - collectors/common.py: a weeks-long collector must survive anything, log,
+#    back off and reconnect (CancelledError is BaseException, so shutdown
+#    still passes through).
+#  - src/regimes.py, src/inference.py: per-window / per-segment estimators
+#    skip a numerically singular window instead of killing a multi-hour run.
+[lint.per-file-ignores]
+"collectors/common.py" = ["BLE001", "S110"]
+"src/regimes.py" = ["BLE001"]
+"src/inference.py" = ["BLE001", "S112"]

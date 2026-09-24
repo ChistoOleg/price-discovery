@@ -1,0 +1,10 @@
+.venv/
+data/
+logs/
+__pycache__/
+*.pyc
+*.tar.gz
+final_run.txt
+outage.txt
+k30.txt
+k60.txt
