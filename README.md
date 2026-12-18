@@ -1,7 +1,7 @@
 # Cross-exchange price discovery in Bitcoin
 
-One asset, three order books. Binance, Coinbase and Kraken quote the same
-bitcoin around the clock, and arbitrage keeps their prices within a few basis
+Binance, Coinbase and Kraken run separate order books for the same bitcoin and
+quote it around the clock, and arbitrage keeps their prices within a few basis
 points of each other. When new information arrives, one venue's price usually
 moves first and the others catch up. This project tries to measure which one,
 using eleven days of top-of-book quotes I collected live, a cointegrated VECM,
@@ -10,7 +10,7 @@ shares and Gonzalo-Granger (1995) component shares.
 
 I expected Binance, by far the largest venue, to lead. On no measure does it.
 
-## Result in brief
+## Results in brief
 
 - Component shares put **Coinbase first**: block mean 0.66 (90% CI 0.62 to
   0.70), with Binance and Kraken at about 0.17 each. Coinbase is also first in
@@ -23,13 +23,13 @@ I expected Binance, by far the largest venue, to lead. On no measure does it.
   every specification. The pairwise information leadership share (Putniņš
   2013), built to separate leadership from noise, inherits that: not
   identified for any pair.
-- **H1** (Binance leads) is not supported. **H2** is suggestive at most: the
+- H1 (Binance leads) is not supported. H2 is suggestive at most: the
   leader's component share is about 0.07 higher in high-volatility windows
   (p = 0.04 within periods), but that is one of six tests and it does not
-  survive a multiple-testing correction. **H3** is null.
+  survive a multiple-testing correction. H3 is null.
 
-So the defensible claim is a narrow one. Coinbase is consistently the venue
-the others error-correct toward, but one-second data cannot confirm that its
+The claim that survives is narrow: Coinbase is consistently the venue the
+others error-correct toward, but one-second data cannot confirm that its
 innovations reach the efficient price first.
 
 ![Price-discovery shares by venue](figures/final/02_share_bars.png)
@@ -79,10 +79,24 @@ the raw quote injects its bid-ask bounce into the Binance leg, so the headline
 uses a 15-minute trailing median of the rate: it keeps the slow drift, drops
 the bounce, and uses no future information.
 
+## Method in one paragraph
+
+Venue log midquotes are I(1) but cointegrated with rank n-1: arbitrage ties
+them to one common stochastic trend, the efficient price. A VECM splits each
+venue's price changes into error-correction toward the others (alpha) and
+fresh innovations (Omega). Gonzalo-Granger reads leadership from alpha alone:
+the leader is the venue that does not adjust, found through the orthogonal
+complement of alpha. Hasbrouck weights that direction by Omega and splits the
+efficient-price innovation variance across venues; because correlated
+innovations make that split depend on the Cholesky ordering, it is computed
+under every ordering and reported as bounds. The information leadership share
+combines the two so that relative noise cancels, and is computed pairwise, as
+defined.
+
 ## Identifying assumptions
 
-Each share is only meaningful under assumptions, so here they are, with the
-check each one gets:
+Each share is meaningful only if these assumptions hold. Each is listed with
+the check it gets:
 
 1. **One efficient price, shared one-for-one.** The three log prices must be
    I(1) with two cointegrating relations of the form p_i minus p_j. ADF p is
@@ -99,8 +113,8 @@ check each one gets:
    are tracked and high-staleness windows dropped.
 5. **Receipt time is a fair clock for every venue.** About 30 ms of latency
    difference where it can be measured; unmeasured for Binance.
-6. **Volatility regimes are predetermined.** Each window is labeled from the
-   previous window's realized volatility against an expanding median, so no
+6. **Volatility regimes are predetermined.** Each window is labelled from the
+   previous window's realised volatility against an expanding median, so no
    future information enters the label.
 
 ## Results
@@ -174,7 +188,7 @@ follower 0.69. Two checks on the real data:
   Kraken). In the synthetic model the leader sits near zero and the followers
   at 0.09 to 0.12.
 
-That second check is weak support, not proof. All three autocorrelations are
+The second check is weak support. All three autocorrelations are
 positive, meaning slow partial adjustment dominates at this grid, and
 transitory noise itself cannot be measured.
 
@@ -183,7 +197,7 @@ transitory noise itself cannot be measured.
 High minus low volatility, mean over rolling windows (HAC standard errors,
 t-distribution p-values). "Within periods" adds fixed effects for the four
 contiguous segments, because the regime labels are not balanced over time
-(share of windows labeled high: 0.76, 0.72, 0.40, 0.81 by segment), so a plain
+(share of windows labelled high: 0.76, 0.72, 0.40, 0.81 by segment), so a plain
 difference can pick up level shifts in the share.
 
 | Measure | Venue | Difference | p | Within periods | p |
@@ -200,15 +214,15 @@ quarter once periods are held fixed. It is one of six tests: the Bonferroni
 threshold is 0.0083, and even counting only the three component-share tests
 (0.0167) it does not pass. In simulation this test rejects about 8% of the
 time at a nominal 5% with around 60 windows, and IS midpoints show nothing. I
-read it as a lead worth checking on a longer sample, not a finding.
+treat it as a lead to check on a longer sample.
 
-Sessions: joint Wald p-values of 0.11, 0.30 and 0.57 for the component shares
-of Binance, Coinbase and Kraken, and 0.58, 0.78 and 0.93 for the IS midpoints.
-No session effect.
+Sessions show no effect: joint Wald p-values are 0.11, 0.30 and 0.57 for the
+component shares of Binance, Coinbase and Kraken, and 0.58, 0.78 and 0.93 for
+the IS midpoints.
 
 With about ten effective days the tests have limited power, and estimation
 error in window-level shares pushes differences toward zero, so the nulls are
-weak evidence of no effect rather than strong evidence.
+only weak evidence of no effect.
 
 ## What is claimed, and what is not
 
@@ -217,11 +231,35 @@ weak evidence of no effect rather than strong evidence.
   toward them. Nothing here identifies why. Informed US order flow,
   matching-engine speed and the design of each venue's feed are all
   candidates, and this design cannot separate them.
-- H2 and H3 are conditional associations. Volatility regimes are labeled from
+- H2 and H3 are conditional associations. Volatility regimes are labelled from
   past windows only.
 - There is no predictive or tradability claim. Knowing which venue moves first
   within a second is not a strategy, and nothing here models fees, execution
   or latency.
+
+## Limitations
+
+- **One-second resolution.** Everything happens inside the second, so IS and
+  the leadership share cannot rank the venues. Going finer needs synchronised
+  exchange timestamps (Binance spot provides none) or collection close to the
+  exchanges; with a single receiving clock and 90th-percentile latency around
+  170 ms, a sub-second grid would mostly measure network paths.
+- **Coinbase's trade-triggered feed** cuts both ways. Updating only on trades
+  makes a series late, which looks like following, but also filters out
+  quotes that flicker and revert, which looks like less noise, and the
+  component share rewards less noise. The return dynamics above show no sign
+  of the second effect, but at this grid it cannot be ruled out.
+- **Second place** (Binance or Kraken) depends on the lag length and the
+  subsample.
+- **Sample length.** About ten effective days, with 21 hours of outages. H2 and
+  H3 have limited power, and the one suggestive H2 result needs a longer
+  sample to confirm or dismiss.
+- **Lag length.** AIC picks its cap of 10, as it tends to on samples this
+  large; the 30- and 60-lag runs leave the ranking unchanged. At 60 lags the
+  per-window component shares in the rolling analysis become unstable (181
+  regressors per equation in a one-hour window), so rolling results are
+  reported at 10 lags.
+- **Binance latency** is unmeasured (no exchange timestamp on spot).
 
 ## Sanity checks built into the pipeline
 
@@ -244,6 +282,30 @@ weak evidence of no effect rather than strong evidence.
   and with a known leader switch, before touching real data.
 - Every figure carries a footer with the sample window, number of
   observations, lag order, conversion treatment and run tag.
+
+## Reproducing
+
+```bash
+pip install -r requirements.txt
+
+# Full pipeline on synthetic data, no collection needed:
+python src/run_analysis.py --synthetic
+python src/run_analysis.py --synthetic --break-demo --tag demo
+
+# Collect (an always-on machine; see deploy/ and docs/windows-deployment.md):
+python collectors/run_all.py
+
+# Headline specification and the robustness runs reported above:
+python src/run_analysis.py --usdt-smooth 900 --tag final
+python src/run_analysis.py --tag main
+python src/run_analysis.py --no-usdt-conversion --tag raw
+python src/run_analysis.py --usdt-smooth 900 --lags 30 --tag k30
+python src/run_analysis.py --usdt-smooth 900 --lags 60 --tag k60
+```
+
+Every module has an offline selftest (`python src/<module>.py`,
+`python collectors/<module>.py --selftest`). The estimator matches statsmodels
+on small samples and reproduces its Johansen trace statistics to 1e-12.
 
 ## Repository layout
 
@@ -272,65 +334,3 @@ docs/                reading list, checklist, Windows deployment guide
 figures/final/       figures for the headline specification
 results/             CSV output of every run reported above, prefixed by tag
 ```
-
-## Reproducing
-
-```bash
-pip install -r requirements.txt
-
-# Full pipeline on synthetic data, no collection needed:
-python src/run_analysis.py --synthetic
-python src/run_analysis.py --synthetic --break-demo --tag demo
-
-# Collect (an always-on machine; see deploy/ and docs/windows-deployment.md):
-python collectors/run_all.py
-
-# Headline specification and the robustness runs reported above:
-python src/run_analysis.py --usdt-smooth 900 --tag final
-python src/run_analysis.py --tag main
-python src/run_analysis.py --no-usdt-conversion --tag raw
-python src/run_analysis.py --usdt-smooth 900 --lags 30 --tag k30
-python src/run_analysis.py --usdt-smooth 900 --lags 60 --tag k60
-```
-
-Every module has an offline selftest (`python src/<module>.py`,
-`python collectors/<module>.py --selftest`). The estimator matches statsmodels
-on small samples and reproduces its Johansen trace statistics to 1e-12.
-
-## Method in one paragraph
-
-Venue log midquotes are I(1) but cointegrated with rank n-1: arbitrage ties
-them to one common stochastic trend, the efficient price. A VECM splits each
-venue's price changes into error-correction toward the others (alpha) and
-fresh innovations (Omega). Gonzalo-Granger reads leadership from alpha alone:
-the leader is the venue that does not adjust, found through the orthogonal
-complement of alpha. Hasbrouck weights that direction by Omega and splits the
-efficient-price innovation variance across venues; because correlated
-innovations make that split depend on the Cholesky ordering, it is computed
-under every ordering and reported as bounds. The information leadership share
-combines the two so that relative noise cancels, and is computed pairwise, as
-defined.
-
-## Known limitations
-
-- **One-second resolution.** Everything happens inside the second, so IS and
-  the leadership share cannot rank the venues. Going finer needs synchronized
-  exchange timestamps (Binance spot provides none) or collection close to the
-  exchanges; with a single receiving clock and 90th-percentile latency around
-  170 ms, a sub-second grid would mostly measure network paths.
-- **Coinbase's trade-triggered feed** cuts both ways. Updating only on trades
-  makes a series late, which looks like following, but also filters out
-  quotes that flicker and revert, which looks like less noise, and the
-  component share rewards less noise. The return dynamics above show no sign
-  of the second effect, but at this grid it cannot be ruled out.
-- **Second place** (Binance or Kraken) depends on the lag length and the
-  subsample.
-- **Sample length.** About ten effective days, with 21 hours of outages. H2 and
-  H3 have limited power, and the one suggestive H2 result needs a longer
-  sample to confirm or dismiss.
-- **Lag length.** AIC picks its cap of 10, as it tends to on samples this
-  large; the 30- and 60-lag runs leave the ranking unchanged. At 60 lags the
-  per-window component shares in the rolling analysis become unstable (181
-  regressors per equation in a one-hour window), so rolling results are
-  reported at 10 lags.
-- **Binance latency** is unmeasured (no exchange timestamp on spot).
