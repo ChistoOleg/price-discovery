@@ -334,3 +334,7 @@ docs/                reading list, checklist, Windows deployment guide
 figures/final/       figures for the headline specification
 results/             CSV output of every run reported above, prefixed by tag
 ```
+
+## Licence
+
+MIT. See `LICENSE`.
