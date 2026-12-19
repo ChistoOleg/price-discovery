@@ -1,13 +1,13 @@
 """
-Phase 3 — stationarity & cointegration diagnostics (src/diagnostics.py).
+Stationarity and cointegration diagnostics (src/diagnostics.py).
 
-Confirms the two facts the whole framework rests on:
+Checks the two facts the framework rests on:
   1. Each log price is I(1): non-stationary in levels (ADF fails to reject),
      stationary in first differences (ADF rejects).
   2. The system has cointegration rank n-1 (Johansen): with n venues and one
-     asset there is exactly ONE common stochastic trend — the efficient
-     price. If Johansen disagrees, something upstream is wrong (usually the
-     USDT conversion or a staleness problem), not the theory.
+     asset there is exactly one common stochastic trend, the efficient price.
+     If Johansen disagrees, something upstream is wrong (usually the USDT
+     conversion or a staleness problem), not the theory.
 """
 
 from __future__ import annotations
@@ -24,11 +24,11 @@ from statsmodels.tsa.vector_ar.vecm import coint_johansen
 def adf_table(logs: pd.DataFrame, max_rows: int = 50_000) -> pd.DataFrame:
     """ADF p-values in levels and first differences for each series.
 
-    Expected pattern for I(1): p_level HIGH (fail to reject unit root),
+    Expected pattern for I(1): p_level high (fail to reject unit root),
     p_diff ~ 0 (differences stationary).
 
-    PERFORMANCE: adfuller(autolag="AIC") on ~2M rows picks a max lag in the
-    hundreds and fits hundreds of huge regressions — effectively hangs. A
+    Performance: adfuller(autolag="AIC") on ~2M rows picks a max lag in the
+    hundreds and fits hundreds of huge regressions, so it effectively hangs. A
     unit root is a property of the process, not of the sampling frequency,
     so the test runs on an evenly spaced subsample of at most `max_rows`
     (~1-minute grid on a 4-week sample). The step used is reported.
@@ -57,7 +57,7 @@ def johansen_rank(logs: pd.DataFrame, k_ar_diff: int) -> dict:
     """Sequential Johansen trace procedure at the 95% level.
 
     Test H0: rank <= r for r = 0, 1, ...; the selected rank is the first r
-    at which H0 is NOT rejected. det_order=0 includes a constant term,
+    at which H0 is not rejected. det_order=0 includes a constant term,
     matching the VECM's 'co' deterministic (venue spreads can have a small
     non-zero mean from fee/latency differentials).
     """
@@ -92,8 +92,8 @@ def latency_table(raw_root: Path | None = None) -> pd.DataFrame:
     see: a venue whose frames arrive consistently later looks mechanically
     like a follower. Report p50/p90/p99 alongside the shares; differences
     well below the sampling interval are absorbed by the grid.
-    LIMITATION: Binance spot sends no event time, so its leg's latency is
-    unmeasurable here and stays a documented residual caveat.
+    Limitation: Binance spot sends no event time, so its leg's latency cannot
+    be measured here.
     """
     from synchronize import DATA_RAW  # local import: avoid cycle at module load
 
@@ -126,7 +126,7 @@ def lead_lag_xcorr(logs: pd.DataFrame, max_lag: int = 10) -> pd.DataFrame:
 
     For each ordered venue pair (i, j), find the lag k maximizing
     corr(r_i[t], r_j[t+k]). peak_lag_s > 0 means venue i's returns tend to
-    PRECEDE venue j's — the simplest possible lead-lag evidence, no model.
+    precede venue j's: the simplest lead-lag evidence, with no model.
 
     Role: the classical benchmark the VECM machinery must agree with
     qualitatively. If Hasbrouck/GG crown a leader that plain cross-
@@ -164,15 +164,15 @@ def noise_table(logs: pd.DataFrame) -> pd.DataFrame:
 
     For a random-walk price observed with i.i.d. noise, the first-order
     autocovariance of returns equals -Var(noise). More negative rho1 means a
-    noisier series. Relevant because the component share rewards QUIET
+    noisier series. Relevant because the component share rewards quiet
     venues regardless of who leads; Coinbase's trade-triggered feed never
     records quotes that flicker and revert without a trade, which makes it
     mechanically quieter at 1s than the quote-triggered Binance and Kraken
     feeds. LOCF flat stretches (outages) shrink autocovariances toward zero.
 
-    rho1 MIXES TWO OPPOSITE SIGNALS: transitory noise pushes it negative,
+    rho1 mixes two opposite signals: transitory noise pushes it negative,
     while slow partial adjustment toward other venues (the follower
-    signature) pushes it positive. noise_std_bp is therefore a LOWER bound
+    signature) pushes it positive. noise_std_bp is therefore a lower bound
     on noise, and a positive rho1 means sluggishness dominates at 1s.
     """
     r = logs.diff().dropna()
@@ -201,12 +201,12 @@ if __name__ == "__main__":
     logs = panel[list(synthetic.LOG_COLS)]
 
     adf = adf_table(logs)
-    # NOTE ON THE ASSERTION: a TRUE random walk still gets rejected by the
-    # ADF test ~5% of the time at the 5% level — that is what "5% size"
+    # Note on the assertion: a true random walk still gets rejected by the
+    # ADF test ~5% of the time at the 5% level, which is what "5% size"
     # means. A selftest demanding p_level > 0.05 on simulated walks would
     # therefore fail for ~1 seed in 7 (3 series). Robust criterion instead:
     # differences must be decisively stationary, levels must not be
-    # DECISIVELY stationary (p > 0.01). Real-data interpretation belongs to
+    # decisively stationary (p > 0.01). Real-data interpretation belongs to
     # the human reading the table, not a hard threshold.
     assert (adf["adf_p_diff"] < 0.05).all(), f"diffs must be stationary:\n{adf}"
     assert (adf["adf_p_level"] > 0.01).all(), f"levels look too stationary:\n{adf}"
@@ -225,8 +225,8 @@ if __name__ == "__main__":
     mw = np.cumsum(rng.normal(0, 1e-4, 200_000))
     nz = noise_table(pd.DataFrame({"log_x": mw + rng.normal(0, 1e-4, 200_000)}))
     assert nz["rho1"].iloc[0] < -0.2 and abs(nz["noise_std_bp"].iloc[0] - 1.0) < 0.05, nz
-    # (b) partial adjustment: synthetic followers are SMOOTH, rho1 > 0, while
-    #     the random-walk leader sits at ~0 — the opposite sign to noise
+    # (b) partial adjustment: synthetic followers are smooth, rho1 > 0, while
+    #     the random-walk leader sits at ~0, the opposite sign to noise
     nt = noise_table(logs)
     assert abs(nt["rho1"].iloc[0]) < 0.02 and (nt["rho1"].iloc[1:] > 0.03).all(), nt
     print("diagnostics selftest OK — ranks:", joh["selected_rank"], joh0["selected_rank"])

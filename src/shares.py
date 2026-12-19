@@ -1,29 +1,28 @@
 """
-Phase 5 — price-discovery shares (src/shares.py). THE core of the project.
+Price-discovery shares (src/shares.py).
 
 Two measures from one VECM fit:
 
-GONZALO-GRANGER COMPONENT SHARE (adjustment speeds only):
-    The leader is the venue others chase — the one that does NOT error-
-    correct. alpha_perp (the orthogonal complement of alpha) points at it:
+Gonzalo-Granger component share (adjustment speeds only):
+    The leader is the venue the others chase, the one that does not
+    error-correct. alpha_perp (the orthogonal complement of alpha) points at it:
         CS_j = alpha_perp_j / sum_k alpha_perp_k
 
-HASBROUCK INFORMATION SHARE (adjustment speeds AND innovation sizes):
-    Share of the EFFICIENT-PRICE innovation variance attributable to venue j.
-    Key simplification our design earns: with rank n-1 there is exactly one
-    common trend, so the long-run impact matrix Psi(1) = beta_perp *
-    (alpha_perp' Gamma beta_perp)^{-1} * alpha_perp' has rank 1 — every row
-    is proportional to alpha_perp'. The scale cancels in the IS ratio, so
-    psi = alpha_perp works directly:
+Hasbrouck information share (adjustment speeds and innovation sizes):
+    Share of the efficient-price innovation variance attributable to venue j.
+    With rank n-1 there is exactly one common trend, so the long-run impact
+    matrix Psi(1) = beta_perp * (alpha_perp' Gamma beta_perp)^{-1} * alpha_perp'
+    has rank 1 and every row is proportional to alpha_perp'. The scale cancels
+    in the IS ratio, so psi = alpha_perp works directly:
         IS_j = ([psi F]_j)^2 / (psi Omega psi'),   Omega = F F' (Cholesky)
 
-    THE CATCH: when venue innovations are contemporaneously correlated, the
-    Cholesky attributes shared variance to whichever venue comes FIRST in
-    the ordering. IS is therefore a RANGE, not a point: we compute it under
-    every venue ordering (n! = 6 for three venues) and report lower/upper
-    bounds, their midpoint, and the all-orderings mean. Wide bounds are a
-    finding in themselves — they say the sampling grid is too coarse to
-    separate the venues (Phase 7's frequency sweep).
+    When venue innovations are contemporaneously correlated, the Cholesky
+    factor attributes shared variance to whichever venue comes first in the
+    ordering. IS is therefore a range, not a point: it is computed under every
+    venue ordering (n! = 6 for three venues) and reported as lower and upper
+    bounds, their midpoint and the all-orderings mean. Wide bounds are a
+    finding in themselves: they say the sampling grid is too coarse to
+    separate the venues.
 """
 
 from __future__ import annotations
@@ -109,15 +108,15 @@ def information_shares(v: VECMOutput) -> SharesResult:
 # ---------------------------------------------------------------------------
 # Information Leadership Share (Yan & Zivot 2010; Putnins 2013)
 # ---------------------------------------------------------------------------
-# Both IS and CS respond to RELATIVE NOISE as well as to leadership. CS in
+# Both IS and CS respond to relative noise as well as to leadership. CS in
 # particular rewards the quieter venue: a venue whose price carries less
 # transitory noise looks like one the others "adjust to", even if it is the
 # one that is late. Putnins shows the two contaminations largely cancel in
 #     IL_1 = |(IS_1/IS_2) (CS_2/CS_1)|,   ILS_1 = IL_1 / (IL_1 + IL_2),
 # i.e. with r_i = IS_i / CS_i:   ILS_1 = r_1^2 / (r_1^2 + r_2^2).
-# ILS is defined for TWO venues, so it is computed pairwise. IS for a pair
+# ILS is defined for two venues, so it is computed pairwise. IS for a pair
 # has two Cholesky orderings, giving IS_a in [lower, upper]; ILS_a is
-# increasing in IS_a, so evaluating at both ends gives the ILS RANGE. A
+# increasing in IS_a, so evaluating at both ends gives the ILS range. A
 # leader is identified only if the whole range sits on one side of 0.5.
 
 
@@ -190,7 +189,7 @@ if __name__ == "__main__":
     bc = il[(il.venue_a == "binance") & (il.venue_b == "coinbase")].iloc[0]
     assert bc["ils_a_lower"] > 0.5, f"ILS should identify binance: {bc.to_dict()}"
 
-    # (4) The case ILS exists for: a NOISY LEADER vs a QUIET FOLLOWER.
+    # (4) The case ILS is designed for: a noisy leader against a quiet follower.
     # CS crowns the follower; ILS must point back to the leader.
     import pandas as _pd
     rng = np.random.default_rng(3)

@@ -1,30 +1,29 @@
 """
 Formal inference (src/inference.py).
 
-Anticipates the standard referee/supervisor critique of the earlier draft
-pipeline: regime and session comparisons were descriptive (means with
-standard deviations) and the full-sample shares came with no sampling
-uncertainty at all. This module adds both.
+In the first version of the pipeline, regime and session comparisons were
+descriptive (means with standard deviations) and the full-sample shares came
+with no sampling uncertainty. This module adds both.
 
-1. REGIME / SESSION TESTS — OLS of a per-window share on group dummies with
-   Newey-West (HAC) standard errors. Windows are non-overlapping, so serial
+1. Regime and session tests: OLS of a per-window share on group dummies with
+   Newey-West (HAC) standard errors. Windows do not overlap, so serial
    dependence is mild but not zero (volatility clusters); a small HAC lag
-   covers it. The regression-with-dummies form is exactly a difference in
-   means, but it produces a t-statistic and p-value instead of two numbers
-   the reader has to eyeball.
+   covers it. The regression with dummies is exactly a difference in means,
+   but it gives a t-statistic and p-value instead of two numbers to compare
+   by eye.
 
-2. BLOCK CONFIDENCE INTERVALS — the full sample is split into contiguous,
-   non-overlapping blocks; shares are re-estimated per block; a t-interval
-   across blocks gives the CI. Contiguous blocks respect the serial
-   dependence of the data (a naive i.i.d. bootstrap over rows would not).
-   This also doubles as a stability check: a leader whose block estimates
-   swing wildly is a different finding from one pinned near a constant.
+2. Block confidence intervals: the full sample is split into contiguous,
+   non-overlapping blocks, shares are re-estimated per block, and a
+   t-interval across blocks gives the CI. Contiguous blocks respect the
+   serial dependence of the data (a naive i.i.d. bootstrap over rows would
+   not). This also works as a stability check: a leader whose block
+   estimates swing widely is a different finding from one pinned near a
+   constant.
 
-Caveat carried in the output rather than hidden: per-window and per-block
-share estimates contain estimation error, so cross-group differences are
-attenuated toward zero (errors-in-variables). A significant difference is
-therefore conservative evidence FOR heterogeneity; an insignificant one is
-weaker evidence AGAINST it.
+Caveat: per-window and per-block share estimates contain estimation error, so
+cross-group differences are attenuated toward zero (errors-in-variables). A
+significant difference is therefore conservative evidence for heterogeneity;
+an insignificant one is weaker evidence against it.
 """
 
 from __future__ import annotations
@@ -63,7 +62,7 @@ def regime_difference_test(
     MIN_PER_GROUP windows per group, instead of printing a confident number.
 
     fe_col adds fixed effects for a period label (e.g. contiguous segments),
-    so high and low volatility are compared WITHIN the same period. Needed
+    so high and low volatility are compared within the same period. Needed
     because the expanding-median labels are not balanced over time when
     volatility trends: "high" windows then cluster late in the sample, and a
     plain difference picks up any level shift in the share as a "volatility
@@ -174,7 +173,7 @@ def block_confidence_intervals(
 
 
 # ---------------------------------------------------------------------------
-# Structural stability — is the full-sample share a meaningful average?
+# Structural stability: is the full-sample share a meaningful average?
 # ---------------------------------------------------------------------------
 # A full-sample VECM assumes constant alpha and Omega over the whole window.
 # On a sample whose halves have different leaders it reports an average that
@@ -229,7 +228,7 @@ def sup_wald_break_scan(
 
     For every candidate split inside the trimmed range, compute the HAC t-stat
     of (mean after - mean before); report the largest |t| and its date.
-    Compare sup|t|^2 to ANDREWS_SUPWALD_CV — the date was searched, so the
+    Compare sup|t|^2 to ANDREWS_SUPWALD_CV: the date was searched, so the
     standard-normal threshold does not apply.
     """
     y = df[metric].to_numpy(dtype=float)
@@ -293,21 +292,21 @@ if __name__ == "__main__":
     plain = regime_difference_test(conf, "y")
     within = regime_difference_test(conf, "y", fe_col="segment")
     assert plain["p"] < 0.01 and within["p"] > 0.05, (plain, within)
-    # The DGP has NO true regime effect, so no assertion on p (it is ~uniform
-    # under the null; demanding p > 0.05 would fail 1 run in 20 by design —
-    # the same lesson as the ADF selftest). Check structure and finiteness.
+    # The DGP has no true regime effect, so there is no assertion on p (it is
+    # ~uniform under the null, and demanding p > 0.05 would fail 1 run in 20 by
+    # design, as in the ADF selftest). Check structure and finiteness.
     assert np.isfinite(t1["t"]) and 0.0 <= t1["p"] <= 1.0 and t1["n"] >= 30
     assert t2["n"] >= 30
 
-    # Structural-break detectors against a KNOWN leader switch at row 30_000
+    # Structural-break detectors against a known leader switch at row 30_000
     # of 60_000 (window 3000s -> break expected at window index ~10 of 20).
     brk = synthetic.simulate_panel(n_obs=60_000, leader_switch_at=30_000)
     dfb = regimes.rolling_estimates(brk, window_s=3000, step_s=3000, k_ar_diff=2)
     scan = sup_wald_break_scan(dfb, "is_mid_binance")
     assert scan["sup_wald"] > ANDREWS_SUPWALD_CV["1%"], f"break not detected: {scan}"
     assert abs(scan["break_index"] - 10) <= 1, f"break located at {scan['break_index']}, expected ~10"
-    # Stable sample: the same scan must be far weaker (not asserting "no
-    # break" — sup-Wald has size too — only that it is clearly separated).
+    # Stable sample: the same scan must be far weaker. This does not assert
+    # "no break", since sup-Wald has size too, only that it is clearly separated.
     stable = synthetic.simulate_panel(n_obs=60_000)
     dfs = regimes.rolling_estimates(stable, window_s=3000, step_s=3000, k_ar_diff=2)
     scan_s = sup_wald_break_scan(dfs, "is_mid_binance")

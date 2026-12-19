@@ -1,7 +1,7 @@
 """
 Synthetic data-generating process (src/synthetic.py).
 
-Simulates the EXACT structure the whole project assumes, with a KNOWN leader,
+Simulates the structure the whole project assumes, with a known leader,
 so every downstream module can be validated against ground truth before any
 live data exists:
 
@@ -13,7 +13,7 @@ speeds k_i. Ground truth: cointegration rank 2, Gonzalo-Granger component
 share ~ 1 on the leader, Hasbrouck information share leader >> followers.
 
 `leader_switch_at` moves leadership from venue 0 (binance) to venue 1
-(coinbase) at that row — a STRUCTURAL BREAK with a known date, used to
+(coinbase) at that row: a structural break with a known date, used to
 validate the stability tests in inference.py. A full-sample VECM on such a
 sample reports an average that describes neither half; the rolling series
 and the break scan are what recover the truth.
@@ -29,9 +29,9 @@ LOG_COLS = ("log_binance", "log_coinbase", "log_kraken")  # leader first
 
 def simulate_panel(
     n_obs: int = 30_000,
-    # Seed 2 gives a TYPICAL path (Johansen rank 2, ADF level-p ~ 0.99).
-    # Roughly 1 seed in 10 lands in the tests' rejection tails instead —
-    # unit-root and rank tests have size, and a true random walk gets
+    # Seed 2 gives a typical path (Johansen rank 2, ADF level-p ~ 0.99).
+    # Roughly 1 seed in 10 lands in the tests' rejection tails instead,
+    # because unit-root and rank tests have size, and a true random walk gets
     # falsely rejected at that rate by design.
     seed: int = 2,
     k2: float = 0.08,
@@ -44,7 +44,7 @@ def simulate_panel(
     (log columns + zeroed staleness columns), on a 1-second UTC grid."""
     rng = np.random.default_rng(seed)
     n = 3
-    speeds = np.array([0.10, k2, k3])       # adjustment speed of each venue WHEN following
+    speeds = np.array([0.10, k2, k3])       # adjustment speed of each venue when following
     p = np.empty((n_obs, n))
     p[0] = np.log(100_000.0)
     e = rng.normal(0.0, 1.0, size=(n_obs, n))

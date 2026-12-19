@@ -1,25 +1,24 @@
 """
-Phase 6 — regime & session heterogeneity (src/regimes.py).
+Regime and session heterogeneity (src/regimes.py).
 
-Turns the one full-sample answer into a TIME SERIES of answers: the VECM and
+Turns the one full-sample answer into a time series of answers: the VECM and
 both share measures are re-estimated on rolling windows, and each window is
-labeled by (a) a volatility regime and (b) the trading session it starts in.
+labelled by (a) a volatility regime and (b) the trading session it starts in.
 
-Two design rules doing the real work:
+Two design rules:
 
-  * NO LOOK-AHEAD: a window's volatility regime is defined by the PREVIOUS
-    window's realized volatility (rvol_past = rvol.shift(1)), never its own.
+  * No look-ahead: a window's volatility regime is defined by the previous
+    window's realised volatility (rvol_past = rvol.shift(1)), never its own.
     Splitting on contemporaneous volatility would condition on information
-    revealed inside the window being explained — the exact leak this project
-    lists as a known pitfall.
+    revealed inside the window being explained.
 
-  * NO POOLING ACROSS GAPS: windows are estimated separately and their
-    share estimates COMPARED across labels. Concatenating non-contiguous
-    high-vol segments into one VECM would fabricate dynamics across the
-    joins.
+  * No pooling across gaps: windows are estimated separately and their share
+    estimates compared across labels. Concatenating non-contiguous high-vol
+    segments into one VECM would create dynamics across the joins.
 
-Windows with too little data or too much staleness are skipped (a frozen
-venue mimics a leader — better no estimate than a corrupted one).
+Windows with too little data or too much staleness are skipped, because a
+frozen venue looks like a leader and no estimate is better than a corrupted
+one.
 """
 
 from __future__ import annotations
@@ -36,7 +35,7 @@ from synchronize import LOG_COLS
 log = logging.getLogger("regimes")
 
 # UTC-hour buckets for the session split (H3). Crypto trades 24/7, so these
-# label which REGIONAL liquidity is most active, not open/close times.
+# label which regional liquidity is most active, not open/close times.
 SESSIONS = {"asia": (0, 8), "europe": (8, 14), "us": (14, 22), "off": (22, 24)}
 
 
@@ -87,7 +86,7 @@ def rolling_estimates(
             "stale_frac": stale_frac,
             # this window's own realized vol (1s log returns) averaged across
             # venues, so one stale leg cannot distort the state variable;
-            # it becomes the NEXT window's regime label via shift(1) below
+            # it becomes the next window's regime label via shift(1) below
             "rvol": float(logs.diff().std().mean()),
             "session": session_of(st.hour),
         }
@@ -102,14 +101,14 @@ def rolling_estimates(
         return df
 
     df["rvol_past"] = df["rvol"].shift(1)  # predetermined state variable
-    # Threshold via EXPANDING median: the high/low label for window t uses
-    # only volatilities observed up to t. (A full-sample median would leak
-    # the future into the threshold — mild for descriptive work, but the
-    # cheap fix keeps the no-look-ahead claim literally true. Cost: early
-    # labels are noisy while the median stabilizes.)
-    # Caveat: shift(1) points to the previous ESTIMATED window; across a
-    # skipped window the lag is longer than one step — acceptable for a
-    # slow-moving state variable, and documented rather than hidden.
+    # Threshold via an expanding median: the high/low label for window t uses
+    # only volatilities observed up to t. A full-sample median would leak the
+    # future into the threshold; the leak would be mild for descriptive work,
+    # but the expanding median keeps the no-look-ahead rule exact. The cost is
+    # noisy early labels while the median settles.
+    # shift(1) points to the previous estimated window, so across a skipped
+    # window the lag is longer than one step. That is acceptable for a
+    # slow-moving state variable.
     med = df["rvol_past"].expanding().median()
     df["vol_regime"] = np.where(df["rvol_past"] > med, "high", "low")
     df.loc[df["rvol_past"].isna(), "vol_regime"] = "n/a"  # first window

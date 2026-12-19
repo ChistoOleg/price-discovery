@@ -1,5 +1,5 @@
 """
-Pipeline orchestrator (src/run_analysis.py). Phases 2 -> 6 in one command.
+Pipeline orchestrator (src/run_analysis.py): the whole analysis in one command.
 
     python run_analysis.py --synthetic                # full dry run, no data needed
     python run_analysis.py --synthetic --break-demo   # dry run with a leader switch
@@ -10,13 +10,13 @@ Pipeline orchestrator (src/run_analysis.py). Phases 2 -> 6 in one command.
     python run_analysis.py --window 7200 --stale 5 --tag k60   # tag output files
 
 Flow: build panel -> naive lead-lag baseline -> ADF -> Johansen -> full-sample
-VECM -> IS/CS shares + block CIs -> rolling windows -> STRUCTURAL STABILITY
+VECM -> IS/CS shares + block CIs -> rolling windows -> structural stability
 (segments, trend, sup-Wald break scan) -> regime/session tests -> figures.
 
-HEADLINE POLICY: the full-sample share is only the headline if the rolling
+Headline policy: the full-sample share is only the headline if the rolling
 series shows no break at the 5% level. Otherwise the headline is the per-
 regime picture (segment table + rolling figure with the break marked), and
-the full-sample number is reported as what it is — an average across regimes.
+the full-sample number is reported as what it is, an average across regimes.
 
 Outputs: results/<tag>_*.csv, figures/<tag>_*.png, data/processed/panel.parquet.
 """
@@ -94,7 +94,7 @@ def main() -> None:
     out = lambda name: RESULTS_DIR / f"{args.tag}_{name}"
     fig_dir = figures.FIG_DIR / args.tag
 
-    # ---- Phase 2: panel -------------------------------------------------
+    # ---- Panel ---------------------------------------------------------
     if args.synthetic:
         n_obs = 60_000 if args.break_demo else 30_000
         log.info("SYNTHETIC MODE — leader = binance by construction%s",
@@ -116,7 +116,7 @@ def main() -> None:
     print(xc.to_string(index=False, float_format=_fmt))
     xc.to_csv(out("lead_lag_baseline.csv"), index=False)
 
-    # ---- Phase 3: diagnostics -------------------------------------------
+    # ---- Diagnostics ---------------------------------------------------
     adf = diagnostics.adf_table(logs)
     print("\n=== ADF (expect I(1): high p in levels, ~0 in diffs) ===")
     print(adf.to_string(index=False, float_format=_fmt))
@@ -136,13 +136,13 @@ def main() -> None:
             joh["selected_rank"], joh["expected_rank"],
         )
 
-    # ---- Phases 4-5: full-sample VECM and shares -------------------------
+    # ---- Full-sample VECM and shares -----------------------------------
     fit = vecm.fit(logs, k_ar_diff=k)
     res = shares.information_shares(fit)
 
-    # Identifying assumption: one efficient price shared ONE-FOR-ONE, i.e.
+    # Identifying assumption: one efficient price shared one-for-one, i.e.
     # cointegrating vectors of the form p_i - p_j. Under the Phillips
-    # normalization (top block of beta = I) the last row should be ~ -1.
+    # normalisation (top block of beta = I) the last row should be ~ -1.
     last = LOG_COLS[-1].removeprefix("log_")
     slopes = {LOG_COLS[i].removeprefix("log_"): float(fit.beta[-1, i]) for i in range(fit.coint_rank)}
     print(f"\n=== Identification check: cointegrating slopes on log_{last} (expect -1) ===")
@@ -179,10 +179,10 @@ def main() -> None:
     print(il.to_string(index=False, float_format=_fmt))
     il.to_csv(out("ils_pairwise.csv"), index=False)
 
-    # ---- Phase 6: rolling ------------------------------------------------
+    # ---- Rolling windows -----------------------------------------------
     # A window must hold comfortably more rows than the estimator's minimum
     # (10 x (n*k+1)) or every window is skipped and the stability/regime
-    # sections silently vanish — a real trap at --lags 60/120.
+    # sections silently vanish, which is easy to hit at --lags 60/120.
     n_venues = logs.shape[1]
     min_window = 12 * (n_venues * k + 1) + k
     window_s = args.window
@@ -208,14 +208,14 @@ def main() -> None:
         return
     df.to_csv(out("rolling_windows.csv"), index=False)
 
-    # ---- STRUCTURAL STABILITY: can the full-sample number be the headline?
+    # ---- Structural stability: can the full-sample number be the headline?
     print("\n=== Structural stability ===")
     seg = inference.segment_table(logs, k_ar_diff=k, n_segments=args.segments)
     print(f"IS midpoint by contiguous segment ({args.segments} segments):")
     print(seg.drop(columns=["start", "end"]).to_string(index=False, float_format=_fmt))
     seg.to_csv(out("segment_table.csv"), index=False)
 
-    # Tested on BOTH measures, component share first: the headline claim rests
+    # Tested on both measures, component share first: the headline claim rests
     # on it, so stability has to be shown for it, not only for IS midpoints.
     stab_rows, break_date, break_label = [], None, None
     metrics = [f"{meas}_{c.removeprefix('log_')}" for meas in ("cs", "is_mid") for c in LOG_COLS]
@@ -242,7 +242,7 @@ def main() -> None:
     if len(broken):
         top = broken.sort_values("sup_wald", ascending=False).iloc[0]
         break_date, break_label = top["break_date"], f"break ({top['metric']})"
-        # A break in one venue's LEVEL is not a change in WHO LEADS. Check the
+        # A break in one venue's level is not a change in who leads. Check the
         # leader's identity per segment on both measures before calling it a
         # regime change.
         short = [c.removeprefix("log_") for c in LOG_COLS]

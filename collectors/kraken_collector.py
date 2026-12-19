@@ -2,20 +2,17 @@
 Kraken venue module (collectors/kraken_collector.py).
 
 WebSocket v2, ticker (Level 1) channel with event_trigger="bbo": an update is
-published on any change in the best-bid/offer price levels — the same trigger
-semantics as Binance bookTicker (and unlike Coinbase's trade-triggered
-ticker). A snapshot arrives on subscribe by default, so the series starts
-immediately. Kraken emits heartbeat frames (~1/sec); no client keepalive
-needed.
+published on any change in the best-bid/offer price levels, the same trigger
+as Binance bookTicker (and unlike Coinbase's trade-triggered ticker). A
+snapshot arrives on subscribe by default, so the series starts immediately.
+Kraken emits heartbeat frames (~1/sec), so no client keepalive is needed.
 
-THE PARAMETRIZATION LESSON: this module serves TWO feeds —
-  * kraken          BTC/USD   -> the third venue of the thesis
+This module serves two feeds:
+  * kraken          BTC/USD   -> the third venue
   * kraken_usdtusd  USDT/USD  -> the conversion series that translates
-                                 Binance's BTCUSDT leg into USD (the Phase 0
-                                 answer to the USDT trap)
-One parser, one schema, one factory; only the symbol and the output directory
-differ. When two things differ by a parameter, pass the parameter — don't
-copy the file.
+                                 Binance's BTCUSDT leg into USD
+One parser, one schema and one factory; only the symbol and the output
+directory differ.
 
 Run:
     python kraken_collector.py               # BTC/USD leg

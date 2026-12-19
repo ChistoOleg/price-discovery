@@ -1,26 +1,26 @@
 """
 Coinbase venue module (collectors/coinbase_collector.py).
 
-Uses the Coinbase Exchange market-data feed — publicly available without
-authentication. A subscribe message MUST be sent within 5 seconds of
+Uses the Coinbase Exchange market-data feed, which is public and needs no
+authentication. A subscribe message must be sent within 5 seconds of
 connecting or the server disconnects.
 
-THE VENUE QUIRK THAT MATTERS FOR THE THESIS:
-the Exchange `ticker` channel is TRADE-TRIGGERED — it publishes when bids and
-offers are matched, not on every best-bid/offer change (Binance bookTicker
-and Kraken ticker@bbo are BBO-triggered). Consequences, to be documented in
-the data section of the writeup:
+The venue difference that matters for the analysis: the Exchange `ticker`
+channel is trade-triggered. It publishes when bids and offers are matched,
+not on every best-bid/offer change (Binance bookTicker and Kraken ticker@bbo
+are BBO-triggered). Consequences:
   * Coinbase's top-of-book series only refreshes when a trade prints. For
     BTC-USD (many trades per second) a 1-second grid stays effectively
-    fresh, but quote adjustments BETWEEN trades are invisible.
-  * This makes staleness flags (Phase 2) and the staleness-vs-alpha pitfall
-    especially relevant for the Coinbase leg.
+    fresh, but quote adjustments between trades are invisible.
+  * The staleness flags in synchronize.py, and the risk that a stale series
+    looks like a leader, are especially relevant for the Coinbase leg.
 The alternative (level2 book reconstruction) is a much heavier build for a
-marginal gain at a 1s grid — a documented tradeoff, not an oversight.
+marginal gain at a 1s grid, so the trade-triggered feed was a deliberate
+choice.
 
-We also subscribe to `heartbeat` (1 msg/sec per product): skipped by the
-parser, but it keeps frames flowing on the wire, so a dead connection is
-detectable and DEBUG logs show liveness.
+The collector also subscribes to `heartbeat` (1 msg/sec per product). The
+parser skips it, but it keeps frames flowing on the wire, so a dead
+connection is detectable and DEBUG logs show liveness.
 
 Run:
     python coinbase_collector.py             # live collection, Ctrl-C to stop

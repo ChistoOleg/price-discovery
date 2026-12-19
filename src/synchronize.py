@@ -1,30 +1,31 @@
 """
-Phase 2 — synchronization (src/synchronize.py).
+Synchronisation (src/synchronize.py).
 
 Raw per-venue tick files -> one aligned panel of log midquotes on a 1-second
 UTC grid, with the Binance leg converted from USDT to USD and per-venue
 staleness ages.
 
-Method choices (each is a documented design decision):
-  * GRID: last observation in each second, then last-observation-carried-
-    forward (LOCF) across empty seconds. Standard for Hasbrouck-style work.
-  * TIMEBASE: local receipt time (recv_ts_ns) for every venue — one clock,
-    one machine (see collectors/common.py). Exchange timestamps, where they
-    exist, are diagnostics only.
-  * USDT TRAP: Binance quotes BTC/USDT. USD value = BTCUSDT_mid x USDTUSD_mid
-    (Kraken's USDT/USD market). The Binance leg's staleness is the WORSE of
-    the two inputs. `convert_usdt=False` skips the conversion for the
-    robustness run: if log(USDT/USD) is stationary (a working peg), the raw
-    BTCUSDT series is cointegrated with the USD legs anyway, and converting
-    only injects Kraken's USDT-market noise into the "Binance" leg.
-  * STALENESS: age_<venue> = seconds since that venue's last real update.
-    LOCF makes a frozen venue look "stable", and a never-moving price mimics
-    a LEADER (alpha ~ 0) — the project's #1 pitfall. Ages travel with the
-    panel; rows are NOT dropped here (that would break the equal spacing the
-    VECM's lags assume).
+Method choices:
+  * Grid: last observation in each second, then last-observation-carried-
+    forward (LOCF) across empty seconds, the standard choice for
+    Hasbrouck-style work.
+  * Timebase: local receipt time (recv_ts_ns) for every venue, so one clock
+    on one machine (see collectors/common.py). Exchange timestamps, where
+    they exist, are used for diagnostics only.
+  * USDT conversion: Binance quotes BTC/USDT. USD value = BTCUSDT_mid x
+    USDTUSD_mid (Kraken's USDT/USD market). The Binance leg's staleness is
+    the worse of the two inputs. `convert_usdt=False` skips the conversion
+    for the robustness run: if log(USDT/USD) is stationary (a working peg),
+    the raw BTCUSDT series is cointegrated with the USD legs anyway, and
+    converting only adds Kraken's USDT-market noise to the "Binance" leg.
+  * Staleness: age_<venue> = seconds since that venue's last real update.
+    LOCF makes a frozen venue look stable, and a price that never moves
+    looks like a leader (alpha ~ 0), the main pitfall in this design. Ages
+    travel with the panel; rows are not dropped here, because that would
+    break the equal spacing the VECM's lags assume.
 
-MEMORY: raw files hold every tick (tens of millions per venue over the
-collection window). Each file is reduced to one row per second BEFORE
+Memory: raw files hold every tick (tens of millions per venue over the
+collection window). Each file is reduced to one row per second before
 anything is concatenated, so the peak footprint is one file plus the reduced
 series, not the whole tick history.
 """
@@ -55,7 +56,7 @@ def _load_mid_by_second(raw_root: Path, venue: str) -> pd.Series:
     survives a file, so a second that straddles two files is resolved by a
     final timestamp-ordered pass. Only the columns every venue shares are
     read. Crossed ticks (ask < bid) and non-positive prices are dropped and
-    counted — a handful is normal, a flood means a collector bug.
+    counted; a handful is normal, a flood means a collector bug.
     """
     files = sorted((raw_root / venue).rglob("*.parquet"))
     if not files:
@@ -110,7 +111,7 @@ def build_panel(
 ) -> pd.DataFrame:
     """Aligned panel: LOG_COLS (+ age_<venue>, stale_any) on a 1s UTC grid.
 
-    The grid spans the OVERLAP of all feeds used — a venue cannot be
+    The grid spans the overlap of all feeds used, since a venue cannot be
     compared where it was not observed.
     """
     mids = {v: _load_mid_by_second(raw_root, v) for v in VENUES}

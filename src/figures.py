@@ -65,7 +65,7 @@ def fig_spreads(panel: pd.DataFrame, out_dir: Path = FIG_DIR,
     base = LOG_COLS[0]
     # Seconds where any venue is stale (outages, and the first seconds after
     # a restart when one feed has resumed and another still carries an
-    # hours-old price) are MASKED: otherwise the plot's most prominent
+    # hours-old price) are masked: otherwise the plot's most prominent
     # features are carried-forward flat lines and resume artefacts.
     spreads = pd.DataFrame(
         {c: 1e4 * (panel[base] - panel[c]) for c in LOG_COLS[1:]}, index=panel.index)

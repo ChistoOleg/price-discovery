@@ -1,11 +1,10 @@
 """
 Binance venue module (collectors/binance_collector.py).
 
-Compare with the original 200-line standalone version: after factoring the
-shared infrastructure into common.py, a venue is just (1) an endpoint,
-(2) a schema, (3) a pure parser. Binance needs no subscribe message (the
-stream is chosen by the URL path) and no application-level keepalive (the
-`websockets` library auto-answers Binance's protocol pings).
+With the shared infrastructure in common.py, a venue module is just (1) an
+endpoint, (2) a schema and (3) a pure parser. Binance needs no subscribe
+message (the stream is chosen by the URL path) and no application-level
+keepalive (the `websockets` library answers Binance's protocol pings).
 
 Run:
     python binance_collector.py             # live collection, Ctrl-C to stop
@@ -22,11 +21,11 @@ import common
 import pyarrow as pa
 
 WS_URL = "wss://stream.binance.com:9443/ws/btcusdt@bookTicker"
-# Fallback if blocked on your network (same message format):
+# Fallback endpoint if the main one is blocked (same message format):
 #   wss://data-stream.binance.vision/ws/btcusdt@bookTicker
 
-# Binance spot bookTicker carries an update id but NO exchange event
-# timestamp (fields: u/s/b/B/a/A only — futures has "E", spot does not).
+# Binance spot bookTicker carries an update id but no exchange event
+# timestamp (fields: u/s/b/B/a/A only; futures has "E", spot does not).
 SCHEMA = pa.schema(
     [
         ("recv_ts_ns", pa.int64()),  # local receipt time, UTC epoch ns
