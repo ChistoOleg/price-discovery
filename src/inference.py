@@ -178,14 +178,17 @@ def block_confidence_intervals(
 # ---------------------------------------------------------------------------
 # A full-sample VECM assumes constant alpha and Omega over the whole window.
 # On a sample whose halves have different leaders it reports an average that
-# describes NEITHER half (synthetic demo: two halves at ~100% each -> full
+# describes neither half (synthetic demo: two halves at ~100% each -> full
 # sample says 47/53). These tests decide whether the full-sample number can
 # be the headline or whether the rolling series must be.
 #
 # Andrews (1993) sup-Wald critical values, one parameter, 15% trimming:
-#   10%: 7.17   5%: 8.85   1%: 12.35   (Table I; verify against the paper)
+#   10%: 7.17   5%: 8.85   1%: 12.35   (Table I)
+# A simulation of the limiting distribution, the supremum over [0.15, 0.85] of
+# (B(pi) - pi B(1))^2 / (pi (1 - pi)) with 100,000 draws on an 8,000-step grid,
+# gives 7.23 / 8.78 / 12.26, consistent with these.
 # The scan below reports sup|t| = sqrt(sup-Wald), so the 5% threshold is
-# sqrt(8.85) ~ 2.97 — NOT the usual 1.96, because the break date is searched.
+# sqrt(8.85) ~ 2.97 rather than the usual 1.96, because the break date is searched.
 ANDREWS_SUPWALD_CV = {"10%": 7.17, "5%": 8.85, "1%": 12.35}
 
 

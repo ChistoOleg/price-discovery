@@ -1,41 +1,41 @@
 """
-Phase 4 — VECM estimation (src/vecm.py).
+VECM estimation (src/vecm.py).
 
     dP_t = alpha (beta' P_{t-1}) + sum_i Gamma_i dP_{t-i} + c + eps_t
 
-WHY THIS IS HAND-ROLLED AND NOT statsmodels.VECM:
-statsmodels' VECM.fit() materializes a T x T projection matrix, so memory
-grows with the SQUARE of the sample — terabytes at this project's ~2M rows.
+Why this is hand-written rather than statsmodels.VECM:
+statsmodels' VECM.fit() builds a T x T projection matrix, so memory grows with
+the square of the sample, which comes to terabytes at this project's ~2M rows.
 
-WHY THIS VERSION ALSO AVOIDS THE T x m DESIGN MATRIX:
-the first hand-rolled version built Z2 (T x (nk+1)) and ran least squares on
-it. Fine at k=10; at the k=60/120 lag sweep the robustness plan calls for,
-that matrix alone is 3-6 GB. The Johansen procedure never needs Z2 itself —
-only the cross-products Z2'Z2, Z2'Z0, Z2'Z1 and the small Z0/Z1 Gram
-matrices. Those are accumulated here in row chunks, so memory is O(m^2)
-independent of T, and the whole fit is a single pass over the data.
+Why it also avoids the T x m design matrix:
+the first hand-written version built Z2 (T x (nk+1)) and ran least squares on
+it. That was fine at k=10, but at the k=60/120 lags of the robustness runs the
+matrix alone is 3-6 GB. The Johansen procedure never needs Z2 itself, only the
+cross-products Z2'Z2, Z2'Z0, Z2'Z1 and the small Z0/Z1 Gram matrices. These are
+accumulated here in row chunks, so memory is O(m^2) whatever T is, and the fit
+is a single pass over the data.
 
-THE JOHANSEN ML PROCEDURE (this is the econometrics):
+The Johansen ML procedure:
   1. Z0 = dP_t, Z1 = P_{t-1}, Z2 = [dP_{t-1} ... dP_{t-k}, 1]  (never stored)
-  2. Partial out short-run dynamics: R0, R1 = residuals of Z0, Z1 on Z2,
+  2. Partial out the short-run dynamics: R0, R1 = residuals of Z0, Z1 on Z2,
      obtained through the cross-products:  R0'R1 = Z0'Z1 - Z0'Z2 (Z2'Z2)^-1 Z2'Z1
   3. Moment matrices S00, S01, S11 (n x n).
-  4. Generalized eigenproblem S10 S00^-1 S01 v = lambda S11 v: the top-r
+  4. Generalised eigenproblem S10 S00^-1 S01 v = lambda S11 v: the top-r
      eigenvectors are the cointegration vectors beta (reduced-rank regression).
-  5. alpha = S01 beta under the beta'S11 beta = I normalization.
+  5. alpha = S01 beta under the beta'S11 beta = I normalisation.
   6. Omega = S00 - alpha alpha'  (closed-form ML residual covariance)
-     Gamma_i, c from (Z2'Z2)^-1 Z2'(Z0 - Z1 beta alpha')  — also cross-products.
+     Gamma_i, c from (Z2'Z2)^-1 Z2'(Z0 - Z1 beta alpha'), also from cross-products.
 
-TWO NUMERICAL TRAPS, HANDLED:
-  * Levels are ~11.5 (log price) with tiny within-sample variation. Forming
-    Z1'Z1 raw and subtracting the projection cancels ~5 significant digits.
-    Z1 is centered on its first row (any constant is absorbed by the
-    intercept in Z2, so residuals and estimates are unchanged).
+Two numerical problems and how they are handled:
+  * Log prices are ~11.5 with tiny within-sample variation, so forming Z1'Z1
+    raw and subtracting the projection loses ~5 significant digits. Z1 is
+    centred on its first row; the intercept in Z2 absorbs any constant, so
+    residuals and estimates are unchanged.
   * Lagged returns (~1e-4) next to a constant column (1) make Z2'Z2 badly
-    scaled. Lag columns are divided by the overall return std; coefficients
-    are rescaled back afterwards.
+    scaled. Lag columns are divided by the overall return std, and the
+    coefficients are rescaled afterwards.
 
-The constant is UNRESTRICTED (in Z2) — statsmodels' deterministic="co".
+The constant is unrestricted (in Z2), which is statsmodels' deterministic="co".
 """
 
 from __future__ import annotations
@@ -102,18 +102,18 @@ def _cross_products(x: np.ndarray, k: int):
 
 
 def fit(logs: pd.DataFrame, k_ar_diff: int, coint_rank: int | None = None) -> VECMOutput:
-    """Johansen ML fit. Rank defaults to n-1 — the one-common-trend
-    structure theory dictates for one asset traded on n venues. The Johansen
-    TEST (Phase 3) is reported alongside; if it disagrees, that is a
-    data-quality flag to investigate, not a reason to silently change the
-    model."""
+    """Johansen ML fit. Rank defaults to n-1, the single common trend that
+    theory implies for one asset traded on n venues. The Johansen rank test in
+    diagnostics.py is reported alongside; if it disagrees, that is a
+    data-quality flag to investigate rather than a reason to change the model
+    silently."""
     x = logs.to_numpy(dtype=np.float64)
     n = x.shape[1]
     r = (n - 1) if coint_rank is None else coint_rank
 
     A, C0, C1, G00, G01, G11, T, scale = _cross_products(x, k_ar_diff)
 
-    # Projection coefficients on Z2 (used for both residualization and Gamma)
+    # Projection coefficients on Z2 (used for both residualisation and Gamma)
     B0 = solve(A, C0, assume_a="pos")
     B1 = solve(A, C1, assume_a="pos")
     S00 = (G00 - C0.T @ B0) / T
@@ -123,7 +123,7 @@ def fit(logs: pd.DataFrame, k_ar_diff: int, coint_rank: int | None = None) -> VE
     # Generalized eigenproblem via the S11 Cholesky transform:
     #   M = C^-1 S10 S00^-1 S01 C^-T  (symmetric PSD),  S11 = C C'
     # Real venue prices are collinear to ~1e-6, so S11 can be numerically
-    # borderline PD; a trace-scaled jitter keeps the factorization alive.
+    # borderline PD; a trace-scaled jitter keeps the factorisation alive.
     try:
         C = cholesky(S11, lower=True)
     except np.linalg.LinAlgError:
@@ -144,10 +144,10 @@ def fit(logs: pd.DataFrame, k_ar_diff: int, coint_rank: int | None = None) -> VE
     for i in range(k_ar_diff):                           # rows are Gamma_i' (scaled)
         gamma_sum += coef2[i * n : (i + 1) * n, :].T / scale
 
-    # IDENTIFICATION: alpha and beta are only pinned down up to an invertible
-    # r x r rotation Q. Rotate to the Phillips normalization (top r x r block
+    # Identification: alpha and beta are only pinned down up to an invertible
+    # r x r rotation Q. Rotate to the Phillips normalisation (top r x r block
     # of beta = identity) so alpha reads as log-units of adjustment per
-    # second. alpha_perp — and every share measure — is invariant to this.
+    # second. alpha_perp, and so every share measure, is invariant to this.
     Q = beta[:r, :]
     if abs(np.linalg.det(Q)) > 1e-12:
         beta = beta @ np.linalg.inv(Q)
@@ -170,9 +170,9 @@ def choose_k_ar_diff(logs: pd.DataFrame, maxlags: int = 10) -> int:
     """AIC over k = 1..maxlags:  log|Omega_k| + 2 * p_k / T,
     p_k = n(nk + r + 1) free coefficients per system (lags + ECT + const).
 
-    Honest note: on millions of rows the penalty is negligible and AIC will
-    usually select the cap. That is fine for a DEFAULT; the lag-length
-    robustness sweep (run_analysis --lags 30/60/120) is the real check.
+    On millions of rows the penalty is negligible and AIC usually selects the
+    cap. That is acceptable for a default; the lag-length robustness runs
+    (run_analysis --lags 30/60/120) are the real check.
     """
     n = logs.shape[1]
     best_k, best_aic = 1, np.inf
@@ -242,8 +242,8 @@ if __name__ == "__main__":
     k = choose_k_ar_diff(logs, maxlags=5)
     assert 1 <= k <= 5
 
-    # (4) scale: 200k rows at k=60 (m = 181 columns) — the sweep that was
-    # previously out of reach; memory should stay in the hundreds of MB.
+    # (4) scale: 200k rows at k=60 (m = 181 columns), which the first version
+    # could not fit; memory should stay in the hundreds of MB.
     big = synthetic.simulate_panel(n_obs=200_000)
     t0 = time.time()
     out_big = fit(big[list(synthetic.LOG_COLS)], k_ar_diff=60)
