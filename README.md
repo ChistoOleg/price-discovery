@@ -1,5 +1,7 @@
 # Cross-exchange price discovery in Bitcoin
 
+[![CI](https://github.com/ChistoOleg/price-discovery/actions/workflows/ci.yml/badge.svg)](https://github.com/ChistoOleg/price-discovery/actions/workflows/ci.yml)
+
 Binance, Coinbase and Kraken run separate order books for the same bitcoin and
 quote it around the clock, and arbitrage keeps their prices within a few basis
 points of each other. When new information arrives, one venue's price usually
