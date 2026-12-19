@@ -288,6 +288,9 @@ only weak evidence of no effect.
 ```bash
 pip install -r requirements.txt
 
+# Tests (a few seconds):
+pip install pytest && pytest -q
+
 # Full pipeline on synthetic data, no collection needed:
 python src/run_analysis.py --synthetic
 python src/run_analysis.py --synthetic --break-demo --tag demo
@@ -303,9 +306,13 @@ python src/run_analysis.py --usdt-smooth 900 --lags 30 --tag k30
 python src/run_analysis.py --usdt-smooth 900 --lags 60 --tag k60
 ```
 
-Every module has an offline selftest (`python src/<module>.py`,
-`python collectors/<module>.py --selftest`). The estimator matches statsmodels
-on small samples and reproduces its Johansen trace statistics to 1e-12.
+`pytest` checks the hand-written estimator against statsmodels: its Johansen
+eigenvalues and trace statistics match `coint_johansen` to about 1e-12, and
+αβ′, Ω and the short-run coefficients match statsmodels' `VECM`. It also checks
+that the estimator and both share measures pick out the leader of a synthetic
+process built with a known leader. Every module also has an offline selftest
+(`python src/<module>.py`, `python collectors/<module>.py --selftest`). CI runs
+both on every push.
 
 ## Repository layout
 
@@ -330,7 +337,8 @@ src/
   figures.py         the five figures
   run_analysis.py    orchestrator
   synthetic.py       known-leader process (optionally with a leader switch)
-docs/                reading list, checklist, Windows deployment guide
+tests/               estimator checks against statsmodels and a known-leader process
+docs/                reading list, Windows deployment guide
 figures/final/       figures for the headline specification
 results/             CSV output of every run reported above, prefixed by tag
 ```
